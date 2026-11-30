@@ -1,8 +1,9 @@
 // api/scan.js
 // OneSide Australia — Updates Agent (one region per call)
 //
-// Called once per region (?region=VIC, ?region=NSW, ...) by the weekly GitHub
-// Actions workflow, so every state gets its own agent and its own time budget.
+// One region per call. The weekly run (api/weekly-run.js, started by Vercel
+// cron) calls runRegionScan() for every region in parallel; the manual GitHub
+// Actions workflow calls this endpoint once per region (?region=VIC, ...).
 // Each agent:
 //   1. diffs its watched regulator pages against last week's snapshot,
 //   2. pulls region-specific Google News results as leads,
@@ -11,6 +12,15 @@
 //      and follow links to detail pages,
 //   4. rejects any draft that cites a news article instead of an official page,
 //   5. independently re-fetches every claimed source and fact-checks the draft.
+//
+// Modes (?mode=):
+//   changes  step 3 only runs if a watched page changed or a news headline
+//            appeared that no earlier run has seen. Otherwise the region is
+//            skipped and costs nothing. Used every week.
+//   full     step 3 always runs. Used once a quarter, and by default when the
+//            endpoint is called without a mode.
+//   check    only step 1: reports which watched pages load, runs no Claude
+//            and returns no snapshots. For checking watched-page addresses.
 // It returns its findings as JSON; api/digest.js combines all regions, saves
 // state and sends the single weekly email. This endpoint writes nothing.
 
@@ -21,8 +31,9 @@ import { readPending, readDiscarded } from './_lib/pending.js';
 
 export const config = { maxDuration: 300 };
 
-const AGENT_MODEL = 'claude-opus-5-5';
-const VERIFY_MODEL = 'claude-sonnet-4-5';
+const AGENT_MODEL = 'claude-sonnet-5-5';
+const VERIFY_MODEL = 'claude-sonnet-5-5';
+export const SEEN_HEADLINES_FILE = '_seen-headlines.json';
 const TIME_BUDGET_MS = 280000; // leave headroom under maxDuration
 
 // ─── Google News RSS (leads only — official sources are what get published) ──
@@ -101,7 +112,7 @@ function extractLinks(html, baseUrl) {
   return [...links];
 }
 
-async function fetchPage(url, textLimit) {
+async function fetchDirect(url, textLimit) {
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OneSide Australia Updates Agent/2.0)' },
@@ -109,11 +120,43 @@ async function fetchPage(url, textLimit) {
     });
     if (!res.ok) return null;
     const html = await res.text();
-    return { text: extractPageText(html, textLimit), links: extractLinks(html, url) };
+    const text = extractPageText(html, textLimit);
+    // Under 200 characters is usually a cookie wall or an empty JavaScript shell: let the reader try.
+    return text.length >= 200 ? { text, links: extractLinks(html, url), via: 'direct' } : null;
   } catch (err) {
     console.error(`Page fetch failed for "${url}":`, err.message);
     return null;
   }
+}
+
+// Jina Reader loads the page in a real browser, which gets past sites that
+// block plain requests or build their content with JavaScript. It returns
+// Markdown, so links come from [text](url).
+async function fetchViaJina(url, textLimit) {
+  try {
+    const res = await fetch(`https://r.jina.ai/${url}`, {
+      headers: { 'Accept': 'text/plain', 'User-Agent': 'OneSide Australia Updates Agent/2.0' },
+      signal: AbortSignal.timeout(25000)
+    });
+    if (!res.ok) return null;
+    const md = (await res.text()).trim();
+    if (md.length < 300) return null;
+    const links = new Set();
+    for (const m of md.matchAll(/\[([^\]]{1,200})\]\((https?:\/\/[^)\s]+)\)/g)) {
+      const text = m[1].replace(/\s+/g, ' ').trim();
+      if (text && links.size < 300) links.add(`${text} | ${m[2]}`);
+    }
+    const text = md.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim().substring(0, textLimit);
+    return { text, links: [...links], via: 'reader' };
+  } catch (err) {
+    console.error(`Reader fetch failed for "${url}":`, err.message);
+    return null;
+  }
+}
+
+// Plain request first (keeps existing snapshots comparable), browser reader if that fails.
+async function fetchPage(url, textLimit) {
+  return (await fetchDirect(url, textLimit)) || (await fetchViaJina(url, textLimit));
 }
 
 const hashText = (text) => crypto.createHash('sha256').update(text).digest('hex');
@@ -130,7 +173,7 @@ async function checkWatchedPages(region, previousState) {
     if (!current) { failed.push(page); return; }
 
     const hash = hashText(current.text);
-    snapshots[page.url] = { hash, text: current.text, links: current.links, lastChecked: new Date().toISOString() };
+    snapshots[page.url] = { hash, text: current.text, links: current.links, via: current.via, lastChecked: new Date().toISOString() };
 
     const prev = previousState[page.url];
     const newLinks = prev?.links ? current.links.filter(l => !prev.links.includes(l)) : [];
@@ -143,6 +186,10 @@ async function checkWatchedPages(region, previousState) {
 
   return { snapshots, changes, failed };
 }
+
+// ─── News headlines: only ones no earlier run has seen count as new ─────────
+
+export const headlineKey = (title) => String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 80);
 
 // ─── The region agent ────────────────────────────────────────────────────────
 
@@ -319,13 +366,14 @@ Respond in exactly this JSON format, no other text:
         'x-api-key': process.env.ANTHROPIC_API_KEY,
         'anthropic-version': '2023-06-01'
       },
-      body: JSON.stringify({ model: VERIFY_MODEL, max_tokens: 1500, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model: VERIFY_MODEL, max_tokens: 4000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: prompt }] }),
       signal: AbortSignal.timeout(40000)
     });
     if (!response.ok) return { verdict: 'UNVERIFIABLE', reason: 'verification request failed' };
     const data = await response.json();
-    const text = data.content?.[0]?.text?.trim() || '';
-    const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
+    const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    const cleaned = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(cleaned.slice(cleaned.indexOf('{'), cleaned.lastIndexOf('}') + 1));
     if (!['VERIFIED', 'CORRECTED', 'CONTRADICTED', 'UNCONFIRMED'].includes(parsed.verdict)) {
       return { verdict: 'UNVERIFIABLE', reason: 'malformed verifier response' };
     }
@@ -335,34 +383,43 @@ Respond in exactly this JSON format, no other text:
   }
 }
 
-// ─── Handler ──────────────────────────────────────────────────────────────────
+// ─── One region's scan ────────────────────────────────────────────────────────
 
-export default async function handler(req, res) {
+export const SCAN_MODES = ['changes', 'full', 'check'];
+
+// Runs one region and returns its result object (what the digest expects).
+// options: { since: 'YYYY-MM-DD', mode: 'changes' | 'full' | 'check' }
+export async function runRegionScan(regionKey, { since, mode = 'full' } = {}) {
   const startedAt = Date.now();
   const deadline = startedAt + TIME_BUDGET_MS;
-
-  if (req.method !== 'GET' && req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-  const secret = req.headers['x-scan-secret'] || req.query.secret;
-  if (secret !== process.env.SCAN_SECRET) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
-  const regionKey = String(req.query.region || '').toUpperCase();
   const region = REGIONS[regionKey];
-  if (!region) {
-    return res.status(400).json({ error: `Unknown region "${req.query.region}". Use one of: ${Object.keys(REGIONS).join(', ')}` });
+  if (!region) throw new Error(`Unknown region "${regionKey}"`);
+
+  // Watched-page check only: no Claude, no news, nothing to save.
+  if (mode === 'check') {
+    const { snapshots, failed } = await checkWatchedPages(region, {});
+    return {
+      region: regionKey,
+      regionName: region.name,
+      mode,
+      pages: region.watchedPages.map(p => ({
+        label: p.label, url: p.url,
+        loaded: Boolean(snapshots[p.url]), via: snapshots[p.url]?.via || null,
+        chars: snapshots[p.url]?.text.length || 0
+      })),
+      stats: { watchedPages: region.watchedPages.length, watchedPagesFailed: failed.length, seconds: Math.round((Date.now() - startedAt) / 1000) }
+    };
   }
 
   // 8-day window so a run that's a day late doesn't leave a gap.
-  const sinceDate = req.query.since || new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const sinceDate = since || new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
   const today = new Date().toISOString().split('T')[0];
-  console.log(`[${regionKey}] Updates agent starting (since ${sinceDate})`);
+  console.log(`[${regionKey}] Updates agent starting (since ${sinceDate}, ${mode} mode)`);
 
-  const [updatesFile, watchedFile, pending, discarded] = await Promise.all([
+  const [updatesFile, watchedFile, headlinesFile, pending, discarded] = await Promise.all([
     readRepoFile('updates.html'),
     readRepoFile('_watched-pages.json'),
+    readRepoFile(SEEN_HEADLINES_FILE),
     readPending(),
     readDiscarded()
   ]);
@@ -373,6 +430,8 @@ export default async function handler(req, res) {
   ];
   let previousState = {};
   try { previousState = watchedFile ? JSON.parse(watchedFile.text) : {}; } catch { /* start fresh */ }
+  let seenHeadlines = {};
+  try { seenHeadlines = headlinesFile ? JSON.parse(headlinesFile.text) : {}; } catch { /* start fresh */ }
 
   // Leads: watched-page changes and news headlines, gathered in parallel.
   const [{ snapshots, changes, failed: watchFailures }, rssResults] = await Promise.all([
@@ -381,13 +440,35 @@ export default async function handler(req, res) {
   ]);
   const seen = new Set();
   const articles = rssResults.flat().filter(a => !seen.has(a.title) && seen.add(a.title)).slice(0, 60);
-  console.log(`[${regionKey}] ${changes.length} watched-page change(s), ${watchFailures.length} failed to load, ${articles.length} news lead(s)`);
+  const newArticles = articles.filter(a => !seenHeadlines[headlineKey(a.title)]);
+  console.log(`[${regionKey}] ${changes.length} watched-page change(s), ${watchFailures.length} failed to load, ${articles.length} news lead(s), ${newArticles.length} not seen before`);
+
+  const base = {
+    region: regionKey,
+    regionName: region.name,
+    mode,
+    sinceDate,
+    watchFailures: watchFailures.map(p => ({ label: p.label, url: p.url })),
+    headlines: articles.map(a => headlineKey(a.title)),
+    snapshots
+  };
+
+  // Weekly runs only spend on Claude when there's something new to look at.
+  if (mode === 'changes' && changes.length === 0 && newArticles.length === 0) {
+    console.log(`[${regionKey}] Nothing new on watched pages or in the news, so the agent was skipped`);
+    return {
+      ...base, skipped: true, updates: [], dropped: [], error: null,
+      stats: { watchedPagesChanged: 0, watchedPagesFailed: watchFailures.length, newsLeads: articles.length, newNewsLeads: 0, drafted: 0, seconds: Math.round((Date.now() - startedAt) / 1000) }
+    };
+  }
 
   const newsDomains = [...new Set([...(region.newsDomains || []), ...NATIONAL_NEWS_DOMAINS])];
   let drafted = [];
   let agentError = null;
   try {
-    const prompt = buildAgentPrompt(region, newsDomains, sinceDate, today, changes, articles, publishedTitles);
+    // In weekly mode the agent gets only headlines it hasn't seen; a full run gets them all.
+    const leads = mode === 'changes' ? newArticles : articles;
+    const prompt = buildAgentPrompt(region, newsDomains, sinceDate, today, changes, leads, publishedTitles);
     drafted = await runRegionAgent(region, newsDomains, prompt, deadline);
   } catch (e) {
     agentError = e.message;
@@ -416,15 +497,32 @@ export default async function handler(req, res) {
     }
   }
 
-  return res.status(200).json({
-    region: regionKey,
-    regionName: region.name,
-    sinceDate,
+  return {
+    ...base,
+    skipped: false,
     updates,
     dropped,
     error: agentError,
-    watchFailures: watchFailures.map(p => ({ label: p.label, url: p.url })),
-    stats: { watchedPagesChanged: changes.length, watchedPagesFailed: watchFailures.length, newsLeads: articles.length, drafted: drafted.length, seconds: Math.round((Date.now() - startedAt) / 1000) },
-    snapshots
-  });
+    stats: { watchedPagesChanged: changes.length, watchedPagesFailed: watchFailures.length, newsLeads: articles.length, newNewsLeads: newArticles.length, drafted: drafted.length, seconds: Math.round((Date.now() - startedAt) / 1000) }
+  };
+}
+
+// ─── Handler (used by the manual GitHub Actions workflow) ────────────────────
+
+export default async function handler(req, res) {
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  const secret = req.headers['x-scan-secret'] || req.query.secret;
+  if (secret !== process.env.SCAN_SECRET) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const regionKey = String(req.query.region || '').toUpperCase();
+  if (!REGIONS[regionKey]) {
+    return res.status(400).json({ error: `Unknown region "${req.query.region}". Use one of: ${Object.keys(REGIONS).join(', ')}` });
+  }
+  const mode = SCAN_MODES.includes(req.query.mode) ? req.query.mode : 'full';
+
+  return res.status(200).json(await runRegionScan(regionKey, { since: req.query.since || undefined, mode }));
 }

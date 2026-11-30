@@ -1,0 +1,33 @@
+name: Weekly Run Backup
+
+# Safety net for the Monday updates run. Vercel cron starts the run at 8am
+# Melbourne time (api/weekly-run.js). This fires in the early afternoon and
+# asks the site to run ONLY if no run has been recorded in the last 20 hours,
+# so a normal week costs nothing and sends nothing extra.
+on:
+  schedule:
+    # 02:17 UTC Monday = 1:17pm AEDT (summer) / 12:17pm AEST (winter).
+    # Off the hour, because GitHub delays on-the-hour schedules the most.
+    - cron: '17 2 * * 1'
+  workflow_dispatch:
+
+env:
+  SITE: https://www.onesideaustralia.com.au
+  SCAN_SECRET: ${{ secrets.SCAN_SECRET }}
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run the weekly updates if Vercel's run didn't happen
+        run: |
+          STATUS=$(curl -s -L -o response.json -w "%{http_code}" --max-time 840 \
+            -H "x-scan-secret: $SCAN_SECRET" \
+            "$SITE/api/weekly-run?backup=1")
+          echo "HTTP Status: $STATUS"
+          cat response.json
+          if [ "$STATUS" != "200" ]; then
+            echo "Backup run failed with status $STATUS"
+            exit 1
+          fi

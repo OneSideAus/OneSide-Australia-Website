@@ -152,12 +152,12 @@ export const REGIONS = {
     ],
     newsDomains: [],
     // Each national body's safeguarding page. A change here is what makes this
-    // agent search in a weekly run.
+    // agent search in a weekly run. (Rugby Australia's page blocks automated
+    // reading, so it isn't watched; the agent can still read and cite it.)
     watchedPages: [
       { url: 'https://www.sportintegrity.gov.au/what-we-do/safeguarding-sport', label: 'Sport Integrity Australia: Safeguarding in sport' },
       { url: 'https://play.afl/safeguarding', label: 'AFL: Safeguarding' },
       { url: 'https://www.footballaustralia.com.au/integrity', label: 'Football Australia: Integrity' },
-      { url: 'https://australia.rugby/about/codes-and-policies/child-safety', label: 'Rugby Australia: Child safety' },
       { url: 'https://www.nrl.com/the-nrl/integrity/safeguarding/', label: 'NRL: Safeguarding' },
       { url: 'https://www.cricket.com.au/integrity/safeguarding-children', label: 'Cricket Australia: Safeguarding children' },
       { url: 'https://basketball.com.au/integrity', label: 'Basketball Australia: Integrity' },

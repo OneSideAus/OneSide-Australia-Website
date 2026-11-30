@@ -121,7 +121,8 @@ async function fetchDirect(url, textLimit) {
     if (!res.ok) return null;
     const html = await res.text();
     const text = extractPageText(html, textLimit);
-    return text ? { text, links: extractLinks(html, url), via: 'direct' } : null;
+    // Under 200 characters is usually a cookie wall or an empty JavaScript shell: let the reader try.
+    return text.length >= 200 ? { text, links: extractLinks(html, url), via: 'direct' } : null;
   } catch (err) {
     console.error(`Page fetch failed for "${url}":`, err.message);
     return null;

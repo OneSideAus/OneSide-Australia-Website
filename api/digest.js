@@ -25,7 +25,7 @@ import { SEEN_HEADLINES_FILE } from './scan.js';
 
 export const config = { maxDuration: 60 };
 
-const RUN_HISTORY_FILE = '_run-history.json';
+export const RUN_HISTORY_FILE = '_run-history.json';
 const RUN_HISTORY_KEEP = 8;
 const HEADLINES_KEEP_DAYS = 90;
 

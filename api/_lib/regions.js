@@ -147,10 +147,25 @@ export const REGIONS = {
     domains: [
       'afl.com.au', 'play.afl', 'footballaustralia.com.au', 'australia.rugby', 'nrl.com', 'playrugbyleague.com',
       'cricket.com.au', 'community.cricket.com.au', 'australia.basketball', 'netball.com.au', 'tennis.com.au',
-      'golf.org.au', 'swimming.org.au', 'athletics.com.au', 'hockey.org.au', 'sportintegrity.gov.au'
+      'golf.org.au', 'swimming.org.au', 'athletics.com.au', 'hockey.org.au', 'sportintegrity.gov.au',
+      'basketball.com.au', 'tabletennis.org.au'
     ],
     newsDomains: [],
-    watchedPages: [],
+    // Each national body's safeguarding page. A change here is what makes this
+    // agent search in a weekly run.
+    watchedPages: [
+      { url: 'https://www.sportintegrity.gov.au/what-we-do/safeguarding-sport', label: 'Sport Integrity Australia: Safeguarding in sport' },
+      { url: 'https://play.afl/safeguarding', label: 'AFL: Safeguarding' },
+      { url: 'https://www.footballaustralia.com.au/integrity', label: 'Football Australia: Integrity' },
+      { url: 'https://australia.rugby/about/codes-and-policies/child-safety', label: 'Rugby Australia: Child safety' },
+      { url: 'https://www.nrl.com/the-nrl/integrity/safeguarding/', label: 'NRL: Safeguarding' },
+      { url: 'https://www.cricket.com.au/integrity/safeguarding-children', label: 'Cricket Australia: Safeguarding children' },
+      { url: 'https://basketball.com.au/integrity', label: 'Basketball Australia: Integrity' },
+      { url: 'https://netball.com.au/integrity-policies', label: 'Netball Australia: Integrity policies' },
+      { url: 'https://www.tennis.com.au/about-us/safeguarding/policies-compliance', label: 'Tennis Australia: Safeguarding policies' },
+      { url: 'https://www.golf.org.au/safeguarding', label: 'Golf Australia: Safeguarding' },
+      { url: 'https://www.tabletennis.org.au/about-governance/national-integrity-framework', label: 'Table Tennis Australia: National Integrity Framework' }
+    ],
     queries: [
       'AFL child safeguarding policy update',
       'Football Australia safeguarding children update',

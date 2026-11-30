@@ -1,8 +1,9 @@
 // api/digest.js
 // OneSide Australia — Weekly digest
 //
-// Runs after every region agent (api/scan.js) has finished. The GitHub Actions
-// workflow POSTs all of their results here as {"results": [...]}. This:
+// Runs after every region agent (api/scan.js) has finished. The weekly run
+// (api/weekly-run.js) calls runDigest() directly; the manual GitHub Actions
+// workflow POSTs all results here as {"results": [...], "mode": "..."}. This:
 //   - purges Updates page cards older than 6 months,
 //   - saves the watched-page snapshots for next week's diff,
 //   - ADDS new finds to the review queue (_pending-updates.json), skipping
@@ -11,13 +12,22 @@
 //   - sends one email: what each region found, new verified updates, new items
 //     worth a manual check, and anything still waiting from earlier weeks.
 //     Every button opens the password-protected review page (api/review.js).
+//   - remembers this run's news headlines (_seen-headlines.json), so weekly
+//     runs only treat headlines no earlier run has seen as new,
+//   - records the run in _run-history.json (last 8 runs), for checking later
+//     what each region did.
 
 import { REGIONS, REGION_KEYS } from './_lib/regions.js';
 import { readRepoFile, writeRepoFile, extractPublishedTitles } from './_lib/github.js';
 import { listCards, setUpdatesList } from './_lib/publish.js';
 import { readPending, writePending, readDiscarded, recordDiscarded, updateId, titleKey, isExpired, PENDING_MAX_DAYS } from './_lib/pending.js';
+import { SEEN_HEADLINES_FILE } from './scan.js';
 
 export const config = { maxDuration: 60 };
+
+const RUN_HISTORY_FILE = '_run-history.json';
+const RUN_HISTORY_KEEP = 8;
+const HEADLINES_KEEP_DAYS = 90;
 
 const EMAIL_TO = ['info@onesideaustralia.com.au', 'Angela_Marcon@hotmail.com'];
 const EMAIL_FROM = 'OneSide Updates Agent <updates@onesideaustralia.com.au>';
@@ -81,6 +91,7 @@ function regionSummaryRows(results) {
     let status;
     if (!r) status = '<span style="color:#D24530;">Did not run</span>';
     else if (r.error && !(r.updates || []).length) status = `<span style="color:#D24530;">Problem: ${escapeHtml(String(r.error).substring(0, 120))}</span>`;
+    else if (r.skipped) status = 'Nothing changed · not searched';
     else {
       const found = (r.updates || []).length;
       const dropped = (r.dropped || []).length;
@@ -154,14 +165,19 @@ function waitingCard(item, base) {
     </div>`;
 }
 
-function buildEmailHtml({ results, newVerified, newCheck, waiting, verifiedWaiting, base, sinceDate }) {
-  const date = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+function buildEmailHtml({ results, newVerified, newCheck, waiting, verifiedWaiting, base, sinceDate, mode }) {
+  const date = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Melbourne' });
+  const skipped = results.filter(r => r.skipped).length;
+  const searched = results.length - skipped;
+  const runNote = mode === 'full'
+    ? 'Quarterly full check: every agent searched its official sites, whether or not anything had changed.'
+    : `${searched} of ${results.length} agents had something new to look into (a watched page changed or a new news headline), so only they searched. The rest were skipped to save cost.`;
 
   const updatesSection = newVerified.length ? `
     ${newVerified.map(u => updateCard(u, base)).join('')}` : `
     <div style="background:white;border-radius:12px;padding:24px;margin-bottom:16px;">
       <p style="font-size:15px;color:#0D1F35;font-weight:600;margin:0 0 8px;">No new verified updates this week</p>
-      <p style="font-size:14px;color:#4A6580;line-height:1.6;margin:0;">Every agent searched its official sites and news, and nothing new could be confirmed against an official source.${newCheck.length ? ' Have a look at the items below to check manually.' : ''}</p>
+      <p style="font-size:14px;color:#4A6580;line-height:1.6;margin:0;">${searched ? 'Nothing new could be confirmed against an official source.' : 'No watched page changed and no new news headlines appeared, so no agent needed to search.'}${newCheck.length ? ' Have a look at the items below to check manually.' : ''}</p>
     </div>`;
 
   const approveAllSection = verifiedWaiting > 1 ? `
@@ -203,7 +219,8 @@ function buildEmailHtml({ results, newVerified, newCheck, waiting, verifiedWaiti
       <p style="font-size:13px;color:rgba(255,255,255,0.5);margin:0;">${date} · changes since ${escapeHtml(sinceDate)}</p>
     </div>
     <div style="background:white;border-radius:12px;padding:24px;margin-bottom:16px;">
-      <p style="font-size:14px;color:#0D1F35;font-weight:600;margin:0 0 10px;">What each agent found</p>
+      <p style="font-size:14px;color:#0D1F35;font-weight:600;margin:0 0 6px;">What each agent found</p>
+      <p style="font-size:12px;color:#7A95AA;line-height:1.5;margin:0 0 10px;">${escapeHtml(runNote)}</p>
       <table style="width:100%;border-collapse:collapse;">${regionSummaryRows(results)}</table>
     </div>
     ${updatesSection}
@@ -217,17 +234,53 @@ function buildEmailHtml({ results, newVerified, newCheck, waiting, verifiedWaiti
 </html>`;
 }
 
-// ─── Handler ──────────────────────────────────────────────────────────────────
+// ─── Seen headlines and run history ─────────────────────────────────────────
 
-export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+async function saveSeenHeadlines(results) {
+  const keys = results.flatMap(r => r.headlines || []);
+  if (!keys.length) return;
+  const file = await readRepoFile(SEEN_HEADLINES_FILE);
+  let seen = {};
+  try { seen = file ? JSON.parse(file.text) : {}; } catch { /* start fresh */ }
+  const now = new Date().toISOString();
+  for (const k of keys) if (!seen[k]) seen[k] = now;
+  const cutoff = Date.now() - HEADLINES_KEEP_DAYS * 24 * 60 * 60 * 1000;
+  for (const [k, firstSeen] of Object.entries(seen)) if (new Date(firstSeen).getTime() < cutoff) delete seen[k];
+  await writeRepoFile(SEEN_HEADLINES_FILE, JSON.stringify(seen, null, 1), 'Update seen news headlines', file?.sha);
+}
 
-  const secret = req.headers['x-scan-secret'] || req.query.secret;
-  if (secret !== process.env.SCAN_SECRET) return res.status(401).json({ error: 'Unauthorized' });
+async function recordRun(entry) {
+  const file = await readRepoFile(RUN_HISTORY_FILE);
+  let runs = [];
+  try { runs = file ? JSON.parse(file.text) : []; } catch { /* start fresh */ }
+  if (!Array.isArray(runs)) runs = [];
+  runs = [entry, ...runs].slice(0, RUN_HISTORY_KEEP);
+  await writeRepoFile(RUN_HISTORY_FILE, JSON.stringify(runs, null, 2), `Record ${entry.mode} run of ${entry.startedAt.split('T')[0]}`, file?.sha);
+}
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-  const results = Array.isArray(body?.results) ? body.results : [];
-  console.log(`Digest received results from ${results.length} region(s)`);
+function runSummary(results) {
+  return REGION_KEYS.map(key => {
+    const r = results.find(x => x.region === key);
+    if (!r) return { region: key, status: 'did not run' };
+    return {
+      region: key,
+      status: r.error && !(r.updates || []).length ? 'problem' : r.skipped ? 'skipped' : 'searched',
+      updates: (r.updates || []).length,
+      toCheck: (r.dropped || []).length,
+      pagesChanged: r.stats?.watchedPagesChanged ?? null,
+      pagesFailed: (r.watchFailures || []).length,
+      newHeadlines: r.stats?.newNewsLeads ?? null,
+      seconds: r.stats?.seconds ?? null,
+      ...(r.error ? { error: String(r.error).substring(0, 300) } : {})
+    };
+  });
+}
+
+// ─── The digest ───────────────────────────────────────────────────────────────
+
+// options: { mode: 'changes' | 'full', trigger: 'vercel-cron' | 'github-manual' | ..., startedAt }
+export async function runDigest(results, { mode = 'full', trigger = 'unknown', startedAt = new Date().toISOString() } = {}) {
+  console.log(`Digest received results from ${results.length} region(s), ${mode} mode`);
 
   await purgeExpiredCards();
 
@@ -240,6 +293,7 @@ export default async function handler(req, res) {
     for (const [url, snap] of snapshotEntries) state[url] = snap;
     await writeRepoFile('_watched-pages.json', JSON.stringify(state, null, 2), 'Update watched-pages snapshot', watchedFile?.sha);
   }
+  await saveSeenHeadlines(results);
 
   const sinceDate = results.find(r => r.sinceDate)?.sinceDate || 'last week';
   const now = new Date().toISOString();
@@ -288,17 +342,37 @@ export default async function handler(req, res) {
       to: EMAIL_TO,
       subject: failedRegions.length ? `${subject} (${failedRegions.length} agent${failedRegions.length !== 1 ? 's' : ''} had problems)` : subject,
       html: buildEmailHtml({
-        results, newVerified, newCheck, waiting, verifiedWaiting, sinceDate,
+        results, newVerified, newCheck, waiting, verifiedWaiting, sinceDate, mode,
         base: process.env.SITE_URL || 'https://onesideaustralia.com.au'
       })
     })
   });
 
-  if (!emailResponse.ok) {
-    const err = await emailResponse.text();
-    console.error('Email send failed:', err);
-    return res.status(500).json({ error: 'Failed to send email', details: err });
-  }
+  const emailError = emailResponse.ok ? null : await emailResponse.text();
+  if (emailError) console.error('Email send failed:', emailError);
 
-  return res.status(200).json({ message: 'Digest sent', newUpdates: newVerified.length, newToCheck: newCheck.length, stillWaiting: waiting.length, failedRegions });
+  await recordRun({
+    startedAt, finishedAt: new Date().toISOString(), mode, trigger, sinceDate,
+    emailSent: !emailError, ...(emailError ? { emailError: emailError.substring(0, 300) } : {}),
+    newUpdates: newVerified.length, newToCheck: newCheck.length, stillWaiting: waiting.length,
+    regions: runSummary(results)
+  });
+
+  return { emailSent: !emailError, emailError, newUpdates: newVerified.length, newToCheck: newCheck.length, stillWaiting: waiting.length, failedRegions };
+}
+
+// ─── Handler (used by the manual GitHub Actions workflow) ────────────────────
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const secret = req.headers['x-scan-secret'] || req.query.secret;
+  if (secret !== process.env.SCAN_SECRET) return res.status(401).json({ error: 'Unauthorized' });
+
+  const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+  const results = Array.isArray(body?.results) ? body.results : [];
+  const mode = body?.mode === 'changes' ? 'changes' : 'full';
+  const summary = await runDigest(results, { mode, trigger: 'github-manual' });
+  if (!summary.emailSent) return res.status(500).json({ error: 'Failed to send email', details: summary.emailError });
+  return res.status(200).json({ message: 'Digest sent', ...summary });
 }

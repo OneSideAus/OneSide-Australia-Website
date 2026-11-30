@@ -1,11 +1,19 @@
 name: Weekly Updates Scan
 
+# The weekly run is started by Vercel cron (api/weekly-run.js, vercel.json),
+# which runs on time; GitHub's schedule often started hours late. This
+# workflow is the manual backup: Actions -> Weekly Updates Scan -> Run workflow.
 on:
-  schedule:
-    # 21:00 UTC Sunday = Monday 7:00am AEST (winter) / 8:00am AEDT (daylight saving)
-    - cron: '0 21 * * 0'
   workflow_dispatch:
     inputs:
+      mode:
+        description: 'changes = only regions where a watched page changed or a new headline appeared search (like the weekly run). full = every region searches (costs more).'
+        required: true
+        default: 'changes'
+        type: choice
+        options:
+          - changes
+          - full
       since:
         description: 'Look for changes since this date (YYYY-MM-DD). Leave blank for the last 8 days.'
         required: false
@@ -32,11 +40,12 @@ jobs:
       - name: Run ${{ matrix.region }} agent
         env:
           SINCE: ${{ github.event.inputs.since }}
+          MODE: ${{ github.event.inputs.mode }}
         run: |
           echo "Running ${{ matrix.region }} updates agent..."
           STATUS=$(curl -s -L -o result.json -w "%{http_code}" --max-time 320 \
             -H "x-scan-secret: $SCAN_SECRET" \
-            "$SITE/api/scan?region=${{ matrix.region }}&since=$SINCE")
+            "$SITE/api/scan?region=${{ matrix.region }}&since=$SINCE&mode=$MODE")
           echo "HTTP Status: $STATUS"
 
           # Always hand something to the digest, so a failed region is reported in the email.
@@ -66,8 +75,10 @@ jobs:
           path: results
 
       - name: Combine results and send the weekly email
+        env:
+          MODE: ${{ github.event.inputs.mode }}
         run: |
-          jq -s '{results: .}' results/*/result.json > payload.json
+          jq -s --arg mode "$MODE" '{results: ., mode: $mode}' results/*/result.json > payload.json
           STATUS=$(curl -s -L -o response.json -w "%{http_code}" --max-time 90 \
             --post301 --post302 -X POST -H "Content-Type: application/json" -H "x-scan-secret: $SCAN_SECRET" \
             --data @payload.json "$SITE/api/digest")

@@ -99,5 +99,37 @@
     "regionName": "South Australia",
     "id": "cd2a5cd3dd65",
     "addedAt": "2026-11-23T01:17:01.452Z"
+  },
+  {
+    "title": "WWC Connect: new guidance on worker names and 'ineligible' results",
+    "body": "The Social Services Regulator has updated its WWC Connect questions and answers for organisations. When adding a worker or volunteer, clubs must use their name exactly as it appears on their WWC Clearance card (or VIT registration card). If the name doesn't match, WWC Connect will show an 'ineligible' result. If a connected worker changes their name, the club must still report it by updating their record in WWC Connect, and the worker is responsible for updating the name on their own card. If a club doesn't know when someone started child-related work, it should enter the earliest date it became aware of that work.",
+    "category": "VIC",
+    "type": "Update",
+    "source": "Social Services Regulator (Victorian Government)",
+    "sourceUrl": "https://www.vic.gov.au/working-children-connect",
+    "date": "November 2026",
+    "evidence": "If the name you enter doesn't match their card, WWC Connect will show an 'ineligible' result for that worker.",
+    "verdict": "CONTRADICTED",
+    "reason": "The source contains no guidance document titled 'WWC Connect questions and answers' and does not state any of the specific claims about name matching, 'ineligible' results, or worker responsibility for name changes.",
+    "status": "check",
+    "regionName": "Victoria",
+    "id": "923edd38462d",
+    "addedAt": "2026-11-30T02:21:46.848Z"
+  },
+  {
+    "title": "Football West links updated Football Australia Safeguarding Policy (August 2026)",
+    "body": "Football West's Child Safeguarding page now links to Football Australia's Member Protection Framework Safeguarding Policy, updated 27 August 2026, which WA football clubs operate under. The policy says no one should start a role involving children until their Working with Children Check has been validated and verified by the Football Entity, unless they have applied and are awaiting clearance, in which case extra supervision applies and working alone is banned. All roles involving interaction with children must complete the Play by the Rules Child Protection and Safeguarding Online Course and present their certificate to the relevant Football Entity before starting.",
+    "category": "WA",
+    "type": "Update",
+    "source": "Football Australia (via Football West)",
+    "sourceUrl": "https://footballaustralia.com.au/sites/default/files/2026-11/Safeguarding%20Policy%20-%20August%202026.pdf",
+    "date": "November 2026",
+    "evidence": "All roles involving interaction with Children/Young People must undertake Safeguarding Children Awareness Training through the Play by the Rules Child Protection and Safeguarding Online Course",
+    "verdict": "CONTRADICTED",
+    "reason": "The fetched PDF appears to be a Football Australia Safeguarding Policy document, but the extracted text is garbled/corrupted binary data that cannot be read to verify any of the specific policy claims made in the draft.",
+    "status": "check",
+    "regionName": "Western Australia",
+    "id": "2c82eea58c37",
+    "addedAt": "2026-11-30T02:21:46.848Z"
   }
 ]

@@ -1,0 +1,115 @@
+[
+  {
+    "startedAt": "2026-12-06T21:00:33.165Z",
+    "finishedAt": "2026-12-06T21:01:26.306Z",
+    "mode": "changes",
+    "trigger": "vercel-cron",
+    "sinceDate": "2026-11-28",
+    "emailSent": true,
+    "newUpdates": 1,
+    "newToCheck": 1,
+    "stillWaiting": 9,
+    "regions": [
+      {
+        "region": "NATIONAL",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 1,
+        "pagesFailed": 2,
+        "newHeadlines": 6,
+        "seconds": 46
+      },
+      {
+        "region": "SPORT",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 9,
+        "pagesFailed": 1,
+        "newHeadlines": 1,
+        "seconds": 21
+      },
+      {
+        "region": "VIC",
+        "status": "searched",
+        "updates": 1,
+        "toCheck": 0,
+        "pagesChanged": 6,
+        "pagesFailed": 0,
+        "newHeadlines": 6,
+        "seconds": 29
+      },
+      {
+        "region": "NSW",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 2,
+        "pagesFailed": 0,
+        "newHeadlines": 8,
+        "seconds": 21
+      },
+      {
+        "region": "QLD",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 6,
+        "pagesFailed": 1,
+        "newHeadlines": 14,
+        "seconds": 44
+      },
+      {
+        "region": "SA",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 3,
+        "pagesFailed": 0,
+        "newHeadlines": 8,
+        "seconds": 21
+      },
+      {
+        "region": "WA",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 4,
+        "pagesFailed": 0,
+        "newHeadlines": 6,
+        "seconds": 35
+      },
+      {
+        "region": "TAS",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 4,
+        "pagesFailed": 0,
+        "newHeadlines": 2,
+        "seconds": 19
+      },
+      {
+        "region": "ACT",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 2,
+        "pagesFailed": 0,
+        "newHeadlines": 51,
+        "seconds": 24
+      },
+      {
+        "region": "NT",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 1,
+        "pagesChanged": 4,
+        "pagesFailed": 0,
+        "newHeadlines": 16,
+        "seconds": 28
+      }
+    ]
+  }
+]

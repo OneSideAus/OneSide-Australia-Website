@@ -131,5 +131,35 @@
     "regionName": "Western Australia",
     "id": "2c82eea58c37",
     "addedAt": "2026-11-30T02:21:46.848Z"
+  },
+  {
+    "title": "Football Victoria child safety page includes risk assessment examples for clubs",
+    "body": "Football Victoria's child safety page has a Child Safe Organisation Risk Assessment section with example action plans for clubs. The examples cover situational, vulnerability, propensity and institutional risk. The page also links to the Social Services Regulator's risk assessment and management templates for clubs.",
+    "category": "VIC",
+    "type": "Resource",
+    "source": "Football Victoria",
+    "sourceUrl": "https://footballvictoria.com.au/about/policies/child-safety",
+    "date": "December 2026",
+    "verifiedQuote": "Situational Risk: Example Action Plan Football Victoria VIEW EXAMPLE ... Risk Assessment and Management Templates For Clubs Social Services Regulator VIEW TEMPLATE",
+    "correction": "The page supports the risk assessment section, example action plans and SSR template link, but nothing states these were recently added, so 'adds' and 'now has' were removed.",
+    "status": "verified",
+    "id": "81a3b2cd62b9",
+    "addedAt": "2026-12-06T21:01:24.945Z"
+  },
+  {
+    "title": "NT: new online WWCC (Ochre Card) application and renewal forms from 1 December",
+    "body": "New online Working with Children Clearance application and renewal forms started on 1 December 2026. You need to finish the form in one session (20 to 30 minutes) because it can't be saved. If an application was submitted before 1 December and not yet paid, the existing payment form can be used for up to 60 days after submission, after which a new application is needed.",
+    "category": "NT",
+    "type": "Update",
+    "source": "NT Government",
+    "sourceUrl": "https://nt.gov.au/emergency/child-safety/working-with-children-clearance/wwcc-apply-and-renew",
+    "date": "December 2026",
+    "evidence": "New, improved online Working with Children Clearance application and renewal forms were introduced on 1 December 2026.",
+    "verdict": "UNCONFIRMED",
+    "reason": "The fetched text is only a 403 error and a JavaScript/cookies prompt, so it contains none of the claims about the new online forms, the 1 December start date, the single-session requirement or the 60-day payment window.",
+    "status": "check",
+    "regionName": "Northern Territory",
+    "id": "f8dd7cfe4129",
+    "addedAt": "2026-12-06T21:01:24.945Z"
   }
 ]

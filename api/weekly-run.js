@@ -19,7 +19,7 @@
 //   /api/weekly-run?backup=1      the Monday afternoon safety net
 //                                 (.github/workflows/weekly-run-backup.yml):
 //                                 runs only if no run is in _run-history.json
-//                                 from the last 20 hours, i.e. if the Vercel
+//                                 from the last 48 hours, i.e. if the Vercel
 //                                 cron run didn't happen or didn't finish.
 
 import { REGION_KEYS } from './_lib/regions.js';
@@ -31,7 +31,10 @@ import { readRepoFile } from './_lib/github.js';
 export const config = { maxDuration: 800 };
 
 const QUARTER_MONTHS = [1, 4, 7, 10];
-const BACKUP_WINDOW_HOURS = 20;
+// 48 hours, not 20: GitHub can start the Monday backup many hours late (on
+// 15 Dec 2026 it started 15 hours late, 20.4 hours after the Vercel run, and
+// sent a second digest). A run in the last two days means this week is done.
+const BACKUP_WINDOW_HOURS = 48;
 
 // The most recent recorded run, if it started within the backup window.
 async function recentRun() {
@@ -80,7 +83,7 @@ export default async function handler(req, res) {
       console.log(`Backup check: run of ${done.startedAt} (${done.trigger}) already recorded, nothing to do`);
       return res.status(200).json({ backup: 'not needed', lastRun: { startedAt: done.startedAt, trigger: done.trigger, emailSent: done.emailSent } });
     }
-    console.warn('Backup check: no run recorded in the last 20 hours, running now');
+    console.warn('Backup check: no run recorded in the last 48 hours, running now');
     trigger = 'github-backup';
   }
 

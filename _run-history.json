@@ -1,5 +1,118 @@
 [
   {
+    "startedAt": "2026-12-20T21:00:33.229Z",
+    "finishedAt": "2026-12-20T21:01:48.079Z",
+    "mode": "changes",
+    "trigger": "vercel-cron",
+    "sinceDate": "2026-12-12",
+    "emailSent": true,
+    "newUpdates": 1,
+    "newToCheck": 1,
+    "stillWaiting": 9,
+    "regions": [
+      {
+        "region": "NATIONAL",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 0,
+        "pagesFailed": 2,
+        "newHeadlines": 10,
+        "seconds": 70
+      },
+      {
+        "region": "SPORT",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 6,
+        "pagesFailed": 0,
+        "newHeadlines": 2,
+        "seconds": 40
+      },
+      {
+        "region": "VIC",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 2,
+        "pagesFailed": 0,
+        "newHeadlines": 13,
+        "seconds": 33
+      },
+      {
+        "region": "NSW",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 1,
+        "pagesFailed": 0,
+        "newHeadlines": 7,
+        "seconds": 19
+      },
+      {
+        "region": "QLD",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 2,
+        "pagesFailed": 3,
+        "newHeadlines": 16,
+        "seconds": 51
+      },
+      {
+        "region": "SA",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 5,
+        "pagesFailed": 0,
+        "newHeadlines": 3,
+        "seconds": 14
+      },
+      {
+        "region": "WA",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 2,
+        "pagesFailed": 1,
+        "newHeadlines": 12,
+        "seconds": 12
+      },
+      {
+        "region": "TAS",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 1,
+        "pagesChanged": 1,
+        "pagesFailed": 0,
+        "newHeadlines": 2,
+        "seconds": 16
+      },
+      {
+        "region": "ACT",
+        "status": "searched",
+        "updates": 1,
+        "toCheck": 0,
+        "pagesChanged": 1,
+        "pagesFailed": 0,
+        "newHeadlines": 40,
+        "seconds": 21
+      },
+      {
+        "region": "NT",
+        "status": "searched",
+        "updates": 0,
+        "toCheck": 0,
+        "pagesChanged": 2,
+        "pagesFailed": 0,
+        "newHeadlines": 17,
+        "seconds": 20
+      }
+    ]
+  },
+  {
     "startedAt": "2026-12-14T17:26:40.156Z",
     "finishedAt": "2026-12-14T17:27:29.233Z",
     "mode": "changes",

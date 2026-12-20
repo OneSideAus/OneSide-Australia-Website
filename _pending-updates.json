@@ -132,5 +132,34 @@
     "regionName": "Northern Territory",
     "id": "f8dd7cfe4129",
     "addedAt": "2026-12-06T21:01:24.945Z"
+  },
+  {
+    "title": "Access Canberra now uses automated processing for some WWVP applications",
+    "body": "Access Canberra now uses automated processing for straightforward Working with Vulnerable People (WWVP) applications that meet all requirements for a positive, unrestricted registration. It does not make negative or conditional decisions. Any application with an issue is referred to authorised staff. The page says WWVP registration does not replace an organisation's own recruitment, supervision, child safety and risk management responsibilities, so clubs should keep their own screening and safeguarding practices in place.",
+    "category": "ACT",
+    "type": "News",
+    "source": "Access Canberra",
+    "sourceUrl": "https://www.accesscanberra.act.gov.au/business-and-work/working-with-vulnerable-people/working-with-vulnerable-people-scheme",
+    "date": "December 2026",
+    "verifiedQuote": "The automated process does not make negative or conditional registration decisions. Matters that do not meet the required WWVP positive rule conditions are referred for human assessment.",
+    "status": "verified",
+    "id": "4ae9a3e8b4bd",
+    "addedAt": "2026-12-20T21:01:46.872Z"
+  },
+  {
+    "title": "RWVP office closed 25 December 2026 to 4 January 2027",
+    "body": "The Registration to Work with Vulnerable People (RWVP) team has posted an office closure notice for the festive season. The office is closed from Friday 25 December 2026 and reopens Monday 4 January 2027. Clubs preparing for the 2027 season should lodge applications, renewals and employer portal tasks early, because processing and enquiries will be delayed over the break.",
+    "category": "TAS",
+    "type": "Reminder",
+    "source": "Department of Justice Tasmania, Registration to Work with Vulnerable People",
+    "sourceUrl": "https://www.justice.tas.gov.au/rwvp",
+    "date": "December 2026",
+    "evidence": "Our office will be closed from Friday 25 December 2026, and will open again on Monday 4 January 2027.",
+    "verdict": "UNVERIFIABLE",
+    "reason": "the source page could not be fetched for checking",
+    "status": "check",
+    "regionName": "Tasmania",
+    "id": "2c6d031cac66",
+    "addedAt": "2026-12-20T21:01:46.872Z"
   }
 ]
